@@ -76,7 +76,16 @@ async def validate_persistence_configuration() -> None:
         finally:
             await client.close()
     except Exception as exc:
-        raise RuntimeError("MongoDB persistence is configured but unavailable; check MONGODB_URI and Atlas network access.") from exc
+        if production:
+            raise RuntimeError("MongoDB persistence is configured but unavailable; check MONGODB_URI and Atlas network access.") from exc
+        # Preview/demo hosts keep serving with metadata beside the workspace files instead of crash-looping,
+        # e.g. while a free Atlas cluster is paused. Production above still refuses to start.
+        logger.error(
+            "MongoDB is configured but unavailable (%s); using workspace-local metadata for this process. "
+            "Resume the Atlas cluster or fix MONGODB_URI, then restart to use MongoDB again.",
+            type(exc).__name__,
+        )
+        os.environ["MONGODB_URI"] = ""
 
 
 def _safe_workspace_id(value: str) -> str:

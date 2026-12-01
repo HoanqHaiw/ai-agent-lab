@@ -137,6 +137,23 @@ class WorkspaceSafetyTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "AUTH_REQUIRED=true"):
                 asyncio.run(validate_persistence_configuration())
 
+    def test_preview_falls_back_to_local_metadata_when_mongodb_is_unreachable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            settings = {"ENVIRONMENT": "preview", "MONGODB_URI": "mongodb://127.0.0.1:9/?serverSelectionTimeoutMS=200", "WORKSPACE_ROOT": temporary}
+            with patch("app.workspaces.WORKSPACE_ROOT", Path(temporary)), patch.dict(os.environ, settings, clear=True):
+                asyncio.run(validate_persistence_configuration())
+                self.assertEqual(os.environ["MONGODB_URI"], "")
+
+    def test_production_still_refuses_to_start_when_mongodb_is_unreachable(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            settings = {
+                "ENVIRONMENT": "production", "AUTH_REQUIRED": "true", "CLERK_ISSUER": "https://issuer.example",
+                "MONGODB_URI": "mongodb://127.0.0.1:9/?serverSelectionTimeoutMS=200", "WORKSPACE_ROOT": temporary,
+            }
+            with patch("app.workspaces.WORKSPACE_ROOT", Path(temporary)), patch.dict(os.environ, settings, clear=True):
+                with self.assertRaisesRegex(RuntimeError, "MongoDB persistence is configured but unavailable"):
+                    asyncio.run(validate_persistence_configuration())
+
     def test_guest_workspace_listing_does_not_disclose_other_guest_workspaces(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
