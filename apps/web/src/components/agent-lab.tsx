@@ -164,7 +164,8 @@ function AuthenticatedAgentLab() {
 
   // Do not start workspace API requests until Clerk has restored the browser session.
   if (!isLoaded) return <div className="auth-loading" role="status">Restoring your sign-in session…</div>;
-  if (!isSignedIn) return <div className="auth-loading" role="status">Sign in to open your workspaces.</div>;
+  // Signed-out visitors use guest mode (workspaces remembered in this browser); signing in keeps history across devices.
+  if (!isSignedIn) return <AgentLabWorkspace apiFetch={localApiFetch} authenticated={false} accountSlot={null} />;
 
   return <AgentLabWorkspace apiFetch={apiFetch} authenticated accountSlot={<SignedInAccount />} />;
 }
@@ -545,7 +546,7 @@ function AgentLabWorkspace({ apiFetch, authenticated, accountSlot }: { apiFetch:
         <button className={`nav-item ${screen === "intelligence" ? "active" : ""}`} onClick={() => setScreen("intelligence")}><span className="nav-icon">⌕</span>Code intelligence</button>
         <button className={`nav-item ${screen === "history" ? "active" : ""}`} onClick={() => setScreen("history")}><span className="nav-icon">◷</span>Analysis history</button>
         <button className={`nav-item ${screen === "settings" ? "active" : ""}`} onClick={() => setScreen("settings")}><span className="nav-icon">⚙</span>System status</button>
-        <div className="sidebar-bottom"><div className="provider-card"><span className="status-dot" /><div><strong>Gemini API</strong><small>Key stays on backend</small></div><span className="chevron">⌄</span></div><div className="profile">{accountSlot || <><div className="avatar">G</div><div><strong>Guest</strong><small>Local demo mode</small></div><Link className="profile-auth-link" href="/login">Sign in</Link></>}</div></div>
+        <div className="sidebar-bottom"><div className="provider-card"><span className="status-dot" /><div><strong>Gemini API</strong><small>Key stays on backend</small></div><span className="chevron">⌄</span></div><div className="profile">{accountSlot || <><div className="avatar">G</div><div><strong>Guest</strong><small>Guest mode</small></div><Link className="profile-auth-link" href="/login">Sign in</Link></>}</div></div>
       </aside>
 
       <section className="main-panel">
@@ -664,7 +665,7 @@ function HomeScreen({ workspaces, loading, loadError, onRetry, onImport, onOpen,
     }
   }
 
-  return <>
+  return <div className="home-screen">
     <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line" /> YOUR ENGINEERING COPILOT</div><h1>Understand the task.<br /><span>Then write the code.</span></h1><p className="intro">Give Agent Lab a repository and a handoff. Get a clear, evidence-backed plan before implementation begins.</p></div><div className="hero-orbit" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit-core">✳</div><span className="orbit-node node-a">⌘</span><span className="orbit-node node-b">{ }</span><span className="orbit-node node-c">↗</span></div></div>
     <div className="section-heading"><div><h2>Start with a repository</h2><p>Choose where your project lives. Both options lead to the same analysis flow.</p></div><span className="step-pill"><span>01</span> CREATE WORKSPACE</span></div>
     <div className="source-grid">
@@ -681,7 +682,7 @@ function HomeScreen({ workspaces, loading, loadError, onRetry, onImport, onOpen,
             <span className="repo-info"><strong title={workspace.name}>{workspace.name}</strong><small>{workspace.source} · {workspace.detail}</small></span>
             <span className="row-arrow" aria-hidden="true">→</span>
           </button>
-          <div className="workspace-card-footer"><span className="repo-status"><span className="tiny-dot green" /> Ready</span><button className="workspace-delete" type="button" onClick={() => { setPendingDelete(workspace); setDeleteError(""); }}>Delete</button></div>
+          <div className="workspace-card-footer"><span className="repo-status"><span className="tiny-dot green" /> Ready</span><button className="workspace-delete" type="button" aria-label={`Delete ${workspace.name}`} onClick={() => { setPendingDelete(workspace); setDeleteError(""); }}>Delete</button></div>
         </article>)}</div>
         {pageCount > 1 && <nav className="workspace-pagination" aria-label="Workspace pages"><span>Page {page} of {pageCount}</span><div><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1}>Previous</button><button type="button" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount}>Next</button></div></nav>}
       </> : loadError ? null : <div className="workspace-empty"><span className="workspace-empty-icon">▧</span><strong>No workspaces yet</strong><p>Import a GitHub repository or upload a ZIP project to get started.</p></div>}
@@ -692,7 +693,7 @@ function HomeScreen({ workspaces, loading, loadError, onRetry, onImport, onOpen,
       {deleteError && <p className="delete-error" role="alert">{deleteError}</p>}
       <div className="modal-actions"><button className="cancel-button" type="button" onClick={() => setPendingDelete(null)} disabled={deleting}>Cancel</button><button className="danger-button" type="button" onClick={() => void confirmDelete()} disabled={deleting}>{deleting ? "Deleting…" : "Delete workspace"}</button></div>
     </section></div>}
-  </>;
+  </div>;
 }
 
 function HistoryScreen({ apiFetch, authenticated, workspaces, loading, onOpen }: { apiFetch: ApiFetch; authenticated: boolean; workspaces: Workspace[]; loading: boolean; onOpen: (workspace: Workspace, record: AnalysisRecord) => void }) {

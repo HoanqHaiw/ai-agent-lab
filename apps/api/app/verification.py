@@ -42,7 +42,7 @@ def _docker_executable() -> str | None:
 def _docker_status() -> tuple[bool, str | None]:
     docker = _docker_executable()
     if not docker:
-        return False, "Docker CLI is not installed or could not be found by the API."
+        return False, "This server has no Docker sandbox (for example the free demo host), so repository checks are turned off. Run Agent Lab locally with Docker to use them."
     environment = os.environ.copy()
     environment["PATH"] = str(Path(docker).parent) + os.pathsep + environment.get("PATH", "")
     try:

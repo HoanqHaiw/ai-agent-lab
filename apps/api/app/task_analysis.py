@@ -5,6 +5,8 @@ import logging
 import os
 import re
 import asyncio
+import socket
+import time
 from urllib.error import HTTPError, URLError
 from pathlib import Path
 from typing import Any
@@ -42,19 +44,61 @@ SCHEMA = {
 }
 
 
-def _gemini_request(url: str, api_key: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    request = Request(url, data=json.dumps(body).encode("utf-8"), headers={
-        "x-goog-api-key": api_key, "Content-Type": "application/json"
-    }, method="POST")
-    try:
-        with urlopen(request, timeout=60) as response:
-            return response.status, json.loads(response.read().decode("utf-8"))
-    except HTTPError as response:
+# Preview models on the free tier are often overloaded (503) or slow. When the configured model fails in a
+# retryable way, the same request is sent to these models in order, within one overall time budget.
+FALLBACK_MODELS = [
+    name.strip()
+    for name in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash,gemini-3.1-flash-lite").split(",")
+    if name.strip()
+]
+RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
+GEMINI_BUDGET_SECONDS = 90.0
+MIN_ATTEMPT_SECONDS = 5.0
+# A healthy flash model answers well within this; past it, switching models is usually faster than waiting.
+NON_FINAL_ATTEMPT_SECONDS = 40.0
+
+
+def _gemini_models_for(url: str) -> tuple[str, list[str]]:
+    match = re.search(r"/models/([^/:]+):", url)
+    primary = match.group(1) if match else MODEL
+    return primary, [primary] + [name for name in FALLBACK_MODELS if name != primary]
+
+
+def _gemini_request(url: str, api_key: str, body: dict[str, Any], budget: float = GEMINI_BUDGET_SECONDS) -> tuple[int, dict[str, Any]]:
+    primary, models = _gemini_models_for(url)
+    data = json.dumps(body).encode("utf-8")
+    deadline = time.monotonic() + budget
+    last: tuple[int, dict[str, Any]] = (504, {"error": {"status": "DEADLINE_EXCEEDED", "message": "Gemini did not answer in time."}})
+    for index, model in enumerate(models):
+        remaining = deadline - time.monotonic()
+        if remaining < MIN_ATTEMPT_SECONDS:
+            break
+        # Leave room for a fallback attempt unless this is the last model.
+        attempt_timeout = remaining if index == len(models) - 1 else min(remaining * 0.5, NON_FINAL_ATTEMPT_SECONDS)
+        request = Request(url.replace(f"/models/{primary}:", f"/models/{model}:"), data=data, headers={
+            "x-goog-api-key": api_key, "Content-Type": "application/json"
+        }, method="POST")
         try:
-            payload = json.loads(response.read().decode("utf-8"))
-        except (ValueError, UnicodeError):
-            payload = {}
-        return response.code, payload
+            with urlopen(request, timeout=attempt_timeout) as response:
+                if model != primary:
+                    logger.warning("Gemini answered with fallback model %s after %s failed", model, primary)
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except HTTPError as response:
+            try:
+                payload = json.loads(response.read().decode("utf-8"))
+            except (ValueError, UnicodeError):
+                payload = {}
+            if response.code not in RETRYABLE_STATUSES:
+                return response.code, payload
+            logger.warning("Gemini model %s returned HTTP %s; trying the next model", model, response.code)
+            last = (response.code, payload)
+        except (TimeoutError, socket.timeout) as exc:
+            logger.warning("Gemini model %s timed out (%s); trying the next model", model, type(exc).__name__)
+        except URLError as exc:
+            if not isinstance(exc.reason, (TimeoutError, socket.timeout)):
+                raise
+            logger.warning("Gemini model %s timed out; trying the next model", model)
+    return last
 
 
 def _context_files(root: Path, task: str) -> tuple[list[dict[str, Any]], set[str]]:
@@ -180,7 +224,7 @@ async def analyze_task(workspace_id: str, task: str) -> dict[str, Any]:
         "responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": SCHEMA}}, "temperature": 0.2
     }}
     try:
-        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=65)
+        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=100)
     except asyncio.TimeoutError as exc:
         raise WorkspaceError("Gemini analysis timed out. Try again with a shorter task description.", 504) from exc
     except (URLError, OSError) as exc:

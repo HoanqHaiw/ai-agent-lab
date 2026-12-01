@@ -128,7 +128,7 @@ async def review_workspace(workspace_id: str) -> dict[str, Any]:
         "responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": REVIEW_SCHEMA}}, "temperature": 0.1
     }}
     try:
-        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=65)
+        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=100)
     except asyncio.TimeoutError as exc:
         raise WorkspaceError("Code review timed out. Try reviewing a smaller repository.", 504) from exc
     except (URLError, OSError) as exc:

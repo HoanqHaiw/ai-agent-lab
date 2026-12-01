@@ -4,6 +4,10 @@ Notable changes to AI Agent Lab are recorded here.
 
 ## Unreleased
 
+- Guest mode by default: visitors can import a repository and run the full flow without signing in (`REQUIRE_SIGN_IN=true` restores the sign-in wall); signed-in users keep server-side history.
+- Gemini calls fall back to `GEMINI_FALLBACK_MODELS` when the configured model is overloaded, rate limited or slow, within one overall time budget; the free demo uses `gemini-3.1-flash-lite` first.
+- Implementation drafts skip individual proposals that do not match repository files instead of failing the whole draft, and retry once with files the model asked to edit but had not seen.
+- Clearer message when the API host has no Docker sandbox (verification stays disabled and runs nothing).
 - Added a dependency readiness API and System health screen for storage, MongoDB, Gemini, Clerk, Git, and the Docker daemon without exposing secret values.
 - Improved verification failures with a compact list of lint/build diagnostics while retaining the full command output with terminal color codes removed for review and copying.
 - Added Vercel configuration for the Next.js web project, documented the separate persistent API deployment, and removed runtime font downloads.

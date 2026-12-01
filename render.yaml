@@ -12,7 +12,7 @@ services:
       - key: ENVIRONMENT
         value: preview
       - key: AUTH_REQUIRED
-        value: "true"
+        value: "false"  # guests can try the demo; signed-in users are still verified with Clerk
       - key: WORKSPACE_ROOT
         value: /tmp/agent-lab-workspaces
       - key: WORKSPACE_STORAGE_DURABLE
@@ -20,7 +20,9 @@ services:
       - key: MONGODB_DATABASE
         value: agent_lab
       - key: GEMINI_MODEL
-        value: gemini-3.8-flash
+        value: gemini-3.1-flash-lite  # fastest and most reliable on the free tier
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.5-flash,gemini-3.8-flash
       - key: VERIFICATION_ALLOW_DEPENDENCY_NETWORK
         value: "false"
       - key: MONGODB_URI

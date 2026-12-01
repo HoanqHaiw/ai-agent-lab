@@ -60,7 +60,7 @@ async def answer_project_question(workspace_id: str, question: str, history: lis
         "responseFormat": {"text": {"mimeType": "APPLICATION_JSON", "schema": CHAT_SCHEMA}}, "temperature": 0.2
     }}
     try:
-        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=65)
+        status, envelope = await asyncio.wait_for(asyncio.to_thread(_gemini_request, url, api_key, body), timeout=100)
     except asyncio.TimeoutError as exc:
         raise WorkspaceError("Project chat timed out. Try a shorter question.", 504) from exc
     except (URLError, OSError) as exc:
