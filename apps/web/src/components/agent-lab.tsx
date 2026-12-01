@@ -622,6 +622,7 @@ function SystemStatusScreen({ apiFetch }: { apiFetch: ApiFetch }) {
   };
   const statusLabel = (value: string) => value === "ready" || value === "available" || value === "configured"
     ? "Ready"
+    : value === "ephemeral" ? "Temporary (cleared when the host restarts)"
     : value === "not_configured" ? "Not configured" : "Unavailable";
 
   return <div className="screen-stack system-status-screen">
@@ -634,7 +635,7 @@ function SystemStatusScreen({ apiFetch }: { apiFetch: ApiFetch }) {
         const ready = ["ready", "available", "configured"].includes(value);
         return <article className="panel-card readiness-card" key={key}><div className={`readiness-dot ${ready ? "ready" : "attention"}`} /><div><h2>{label}</h2><p>{statusLabel(value)}</p></div><span className="readiness-value">{value.replaceAll("_", " ")}</span></article>;
       })}</section>
-      <p className="readiness-note">This report does not include credentials or database URLs. “Not configured” may be expected for optional services in local development.</p>
+      <p className="readiness-note">This report does not include credentials or database URLs. “Not configured” may be expected for optional services in local development. On the free demo host, workspace storage is temporary and Docker verification is off by design.</p>
     </>}
     {!readiness && loading && <div className="panel-card readiness-loading" role="status">Checking API and dependencies…</div>}
   </div>;
